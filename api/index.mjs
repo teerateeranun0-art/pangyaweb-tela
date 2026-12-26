@@ -1,3 +1,8 @@
 // Vercel Serverless Function entry — delegates to the shared HTTP handler.
-export const config = { runtime: 'nodejs22.x' };
-export { handler as default } from '../server.mjs';
+import { handler } from '../server.mjs';
+
+export const config = { runtime: 'nodejs20.x' };
+
+export default async function vercelHandler(req, res) {
+  return handler(req, res);
+}
