@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC_DIR = path.join(ROOT, 'public');
+const PUBLIC_DIR = path.join(ROOT, '..', 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const UA_GATE = process.env.PANGYA_WS_UA_VAZIO !== '0';
@@ -234,7 +234,7 @@ export const handler = async (req, res) => {
     if (req.method === 'GET' || req.method === 'HEAD') {
       return await serveStatic(req, res, pathname);
     }
-    return send(res, 404, { error: 'NOT_FOUND', debugPath: pathname });
+    return send(res, 404, { error: 'NOT_FOUND' });
   } catch (err) {
     const status = err.message === 'INVALID_JSON' || err.message === 'BODY_TOO_LARGE' ? 400 : 500;
     send(res, status, { error: err.message });

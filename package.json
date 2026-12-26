@@ -5,9 +5,9 @@
   "type": "module",
   "description": "Pangya Web device fingerprint collector and UA-gated session backend",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node src/server.mjs",
     "proxy": "node proxy.mjs",
-    "check": "node --check server.mjs && node --check api/index.mjs && node --check public/fingerprint.js && node --check proxy.mjs && node --check pangya-tela-spoof.user.js"
+    "check": "node --check src/server.mjs && node --check api/index.mjs && node --check public/fingerprint.js && node --check proxy.mjs && node --check pangya-tela-spoof.user.js"
   },
   "engines": {
     "node": ">=20"
