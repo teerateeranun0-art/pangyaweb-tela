@@ -22,3 +22,6 @@ register_live.py
 *.miora
 email_sent.json
 working_proxies.json
+
+.vercel
+.env*
