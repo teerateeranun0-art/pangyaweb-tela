@@ -1,0 +1,104 @@
+pangyaweb.tela · Pangya Web Device Fingerprint Kit
+===================================================
+
+โครงสร้างไฟล์:
+  server.mjs                     เซิร์ฟเวอร์ (Node >= 20, zero dependencies) + export handler
+  api/index.mjs                  Vercel Serverless Function entry
+  vercel.json                    Vercel rewrite → api/index.mjs
+  proxy.mjs                      local proxy หมุน/ผูก IP ตาม profile (รันบนพีซีเท่านั้น)
+  public/index.html              หน้าทดสอบ fingerprint
+  public/fingerprint.js          ตัวเก็บ signal + เขียน cookie/localStorage/IndexedDB
+  pangya-tela-spoof.user.js      userscript ปลอมทุกค่า (Tampermonkey / Userscripts)
+  package.json
+
+---------------------------------------------------
+1) เริ่มเซิร์ฟเวอร์ (พีซี / เครื่องหลัก)
+---------------------------------------------------
+  ติดตั้ง Node.js 20+ แล้วเปิด terminal ในโฟลเดอร์นี้:
+
+  npm start
+    → http://127.0.0.1:3000/
+
+  ถ้าจะให้มือถือใน Wi-Fi เดียวกันเข้าได้:
+    Windows (PowerShell):
+      $env:HOST="0.0.0.0"; $env:PORT="3118"; node server.mjs
+    macOS / Linux:
+      HOST=0.0.0.0 PORT=3118 node server.mjs
+
+  กฎ UA: PANGYA_WS_UA_VAZIO=1 (ค่าเริ่มต้น) ปฏิเสธ request ที่ไม่มี User-Agent
+  ปิดกฎชั่วคราว: PANGYA_WS_UA_VAZIO=0
+
+---------------------------------------------------
+2) ใช้บนพีซี (Chrome / Edge / Firefox)
+---------------------------------------------------
+  - ติดตั้ง Tampermonkey
+  - Dashboard → Utilities → Import from file → เลือก pangya-tela-spoof.user.js
+  - เปิด http://127.0.0.1:3118/ → ต้องเห็น GPU = Apple M3 Pro, platform = MacIntel
+
+---------------------------------------------------
+3) ใช้บน Android
+---------------------------------------------------
+  - Play Store → ติดตั้ง Tampermonkey (Chrome/Edge)
+  - Dashboard → Utilities → Import from file → เลือก pangya-tela-spoof.user.js
+  - เปิด http://<IP-พีซี>:3118/
+  - ต้องอยู่ Wi-Fi เดียวกับพีซี และเปิด firewall พอร์ต 3118 (Windows: Allow inbound TCP 3118)
+
+---------------------------------------------------
+4) ใช้บน iPhone / iPad (Safari)
+---------------------------------------------------
+  - App Store → ติดตั้ง Userscripts (ฟรี)
+  - Settings → Safari → Extensions → Userscripts → เปิด → Allow
+  - Safari เปิด http://<IP-พีซี>:3118/pangya-tela-spoof.user.js
+    → แตะ Install (ถ้าไม่เด้ง: Userscripts app → + → วางโค้ดทั้งไฟล์ → Save)
+  - เปิด http://<IP-พีซี>:3118/ → ตรวจค่า spoof
+
+---------------------------------------------------
+5) proxy เปลี่ยน IP ตาม profile (ถ้าต้องการ)
+---------------------------------------------------
+  node proxy.mjs --listen 0.0.0.0:18080 \
+    --upstreams "http://user:pass@host:port,socks5://user:pass@host2:port" --mode sticky
+
+  มือถือ: ตั้ง Wi-Fi proxy เป็น Manual → Server <IP-พีซี> · Port 18080
+
+  หมายเหตุ:
+  - userscript ปลอม IP ระดับ TCP ไม่ได้; proxy/VPN เท่านั้นที่เปลี่ยน exit IP จริง
+  - --ip-map "profile-A=203.0.113.42,profile-B=198.51.100.77" ใช้กับเซิร์ฟที่ TRUST_PROXY=1
+  - อย่าเปิด proxy 0.0.0.0 ออกอินเทอร์เน็ตสาธารณะ
+
+---------------------------------------------------
+5b) ใช้ Vercel (ไม่ต้องมีพีซีเปิดค้าง)
+---------------------------------------------------
+  โปรเจกต์นี้มี api/index.mjs + vercel.json พร้อมอยู่แล้ว:
+    - ติดตั้ง Vercel CLI: npm i -g vercel
+    - ในโฟลเดอร์นี้: vercel --prod
+    - หรือนำโฟลเดอร์ไป Import ใน vercel.com → Deploy (Node 22 runtime, zero deps)
+  สิ่งที่ได้: หน้าเว็บ + /api/register + /api/session + /api/audit + userscript
+             ที่ http://<your-project>.vercel.app/pangya-tela-spoof.user.js
+  iOS โหลด userscript จากลิงก์นี้ได้เลย ไม่ต้องมีพีซี
+
+  ข้อจำกัดของ Vercel:
+    - proxy.mjs ใช้ net.createServer (TCP/CONNECT) → รันบน Vercel ไม่ได้
+      เปลี่ยน IP บนมือถือให้ใช้ Cloudflare WARP / แอป VPN แทน
+    - users/sessions เก็บใน memory ของ function → อาจหายระหว่าง invocation
+      (เหมาะสำหรับเดโม/ทดสอบ; ถ้าต้องถาวร เปลี่ยนไปใช้ KV/SQLite บน host อื่น)
+
+---------------------------------------------------
+6) API ย่อ
+---------------------------------------------------
+  POST /api/register   { username, password } + header X-Pangya-Fingerprint
+  GET  /api/session    (cookie pangyaweb.sid) → deviceMatch
+  POST /api/fingerprint
+  GET  /api/audit
+
+  header: X-Pangya-Fingerprint = base64( JSON { version, signals, compositeHash } )
+  ค่าที่เก็บ: GPU vendor/renderer (WebGL), screen min/max, devicePixelRatio,
+              hardwareConcurrency, deviceMemory, timezone, platform,
+              canvas 128x24 "Pangya 18 ฅ" hash, User-Agent, composite hash
+  เก็บฝั่ง client: cookie pangyaweb.tela + localStorage + IndexedDB (pangyaweb.tela)
+
+---------------------------------------------------
+7) ข้อจำกัดที่ควรรู้
+---------------------------------------------------
+  - Safari iOS จริงยังไม่ได้ทดสอบบนอุปกรณ์; ทดสอบผ่าน engine เดียวกันที่ viewport iPhone 13
+  - เว็บภายนอกที่อยู่หลัง Cloudflare ไม่เชื่อ X-Forwarded-For จาก client
+  - server เก็บ users/sessions ใน memory — รีสตาร์ตแล้วหาย (สำหรับเดโม/ทดสอบ)
