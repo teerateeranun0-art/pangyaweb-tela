@@ -4,6 +4,8 @@
 // @version      1.1.1
 // @description  Controls browser/device signals exposed to JS, seeds cookie/localStorage/IndexedDB pangyaweb.tela, and exposes real-vs-controlled snapshots for side-by-side comparison. Works with Tampermonkey & Userscripts on Safari.
 // @author       โก๋ซันเมืองปทุม
+// เป้าหมายหลัก: https://play.pangyaxlab.com/*  (สมัคร/เข้าเกม)
+// หน้าตรวจสอบ:   https://pangyaweb-tela.vercel.app/compare.html
 // @match        <all_urls>
 // @grant        none
 // @run-at       document-start
