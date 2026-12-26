@@ -243,5 +243,5 @@ if (false) {
   });
 }
 
-export const config = { runtime: "nodejs20.x" };
+// runtime: Vercel project default
 export default async function vercelHandler(req, res) { return handler(req, res); }
