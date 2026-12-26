@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Pangya Web · pangyaweb.tela Fingerprint Spoofer
 // @namespace    https://pangyaweb.tela/
-// @version      1.1.2
+// @version      1.1.3
 // @description  Controls browser/device signals exposed to JS, seeds cookie/localStorage/IndexedDB pangyaweb.tela, and exposes real-vs-controlled snapshots for side-by-side comparison. Works with Tampermonkey & Userscripts on Safari.
 // @author       โก๋ซันเมืองปทุม
+// @downloadURL  https://pangyaweb-tela.vercel.app/pangya-tela-spoof.user.js
+// @updateURL    https://pangyaweb-tela.vercel.app/pangya-tela-spoof.user.js
 // เป้าหมายหลัก: https://play.pangyaxlab.com/*  (สมัคร/เข้าเกม)
 // หน้าตรวจสอบ:   https://pangyaweb-tela.vercel.app/compare.html
 // @match        <all_urls>
@@ -39,8 +41,8 @@
     availHeight: 1040,
     canvasSeed: 0x50414e47, // deterministic 128x24 canvas pixel buffer
     CANVAS_TEXT: 'Pangya 18 ฅ',
-    showBadge: true,   // แสดงป้าย "ACTIVE" ชั่วคราวเพื่อยืนยันว่าสคริปต์รัน
-    badgeMs: 5000,     // 0 = ค้างตลอด, 5000 = หายเองหลัง 5 วิ
+    showBadge: true,   // แสดงป้าย ACTIVE ค้างไว้เพื่อยืนยันว่าสคริปต์รัน
+    badgeMs: 0,        // 0 = ค้างตลอด, 5000 = หายเองหลัง 5 วิ
   };
 
   const STORAGE_KEY = 'pangyaweb.tela';
@@ -180,7 +182,7 @@
   ]);
 
   // ---- 0b. Visible + console proof that the script actually ran ----
-  console.info('[pangyaweb.tela] ACTIVE · v1.1.2', {
+  console.info('[pangyaweb.tela] ACTIVE · v1.1.3', {
     profileId: CFG.profileId,
     origin: location.origin,
     real: realSnapshot,
@@ -196,7 +198,7 @@
       if (document.getElementById('pangya-tela-badge')) return;
       const el = document.createElement('div');
       el.id = 'pangya-tela-badge';
-      el.textContent = `pangyaweb.tela · ${CFG.profileId} · ACTIVE`;
+      el.textContent = `pangyaweb.tela · v1.1.3 · ${CFG.profileId} · ACTIVE`;
       Object.assign(el.style, {
         position: 'fixed', right: '10px', bottom: '10px', zIndex: '2147483646',
         padding: '5px 9px', borderRadius: '6px', background: '#111827', color: '#4ade80',
