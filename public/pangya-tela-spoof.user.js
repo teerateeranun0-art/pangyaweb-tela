@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Pangya Web · pangyaweb.tela Fingerprint Spoofer
 // @namespace    https://pangyaweb.tela/
-// @version      1.0.0
-// @description  Overrides WebGL/Screen/CPU/RAM/Timezone/Platform/UA/Canvas signals and seeds cookie, localStorage, IndexedDB for pangyaweb.tela. Works with Tampermonkey & Userscripts on Safari.
+// @version      1.1.1
+// @description  Controls browser/device signals exposed to JS, seeds cookie/localStorage/IndexedDB pangyaweb.tela, and exposes real-vs-controlled snapshots for side-by-side comparison. Works with Tampermonkey & Userscripts on Safari.
 // @author       โก๋ซันเมืองปทุม
 // @match        <all_urls>
 // @grant        none
@@ -28,7 +28,15 @@
     timezone: 'Asia/Tokyo',
     platform: 'MacIntel',
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+    language: 'th-TH',
+    languages: ['th-TH', 'en-US'],
+    webdriver: false,
+    outerWidth: 1920,
+    outerHeight: 1080,
+    availWidth: 1920,
+    availHeight: 1040,
     canvasSeed: 0x50414e47, // deterministic 128x24 canvas pixel buffer
+    CANVAS_TEXT: 'Pangya 18 ฅ',
   };
 
   const STORAGE_KEY = 'pangyaweb.tela';
@@ -53,18 +61,69 @@
   function defineProp(obj, prop, value) {
     if (!obj) return false;
     const desc = { get: () => value, configurable: true, enumerable: true };
-    try {
-      Object.defineProperty(obj, prop, desc);
-      return true;
-    } catch {
-      try {
-        Object.defineProperty(obj, prop, { ...desc, configurable: false });
-        return true;
-      } catch {
-        return false;
-      }
+    try { Object.defineProperty(obj, prop, desc); return true; }
+    catch {
+      try { Object.defineProperty(obj, prop, { ...desc, configurable: false }); return true; }
+      catch { return false; }
     }
   }
+
+  function readWebGL(gl) {
+    if (!gl) return { gpuVendor: null, gpuRenderer: null, webglVersion: null };
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      gpuVendor: String((dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)) ?? ''),
+      gpuRenderer: String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) ?? ''),
+      webglVersion: String(gl.getParameter(gl.VERSION) ?? ''),
+    };
+  }
+
+  function readRealCanvasPixels() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 24;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#f60';
+    ctx.fillRect(0, 0, 64, 12);
+    ctx.fillStyle = '#069';
+    ctx.font = '14px "Arial", sans-serif';
+    ctx.fillText(CFG.CANVAS_TEXT, 2, 18);
+    ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+    ctx.fillText(CFG.CANVAS_TEXT, 4, 20);
+    return ctx.getImageData(0, 0, 128, 24).data;
+  }
+
+  // ---- 0. Snapshot the REAL machine BEFORE any override ----
+  const glReal = (() => {
+    const c = document.createElement('canvas');
+    return readWebGL(c.getContext('webgl') || c.getContext('experimental-webgl'));
+  })();
+  const realCanvasPixels = readRealCanvasPixels();
+  const realSnapshot = {
+    gpuVendor: glReal.gpuVendor,
+    gpuRenderer: glReal.gpuRenderer,
+    webglVersion: glReal.webglVersion,
+    screenMin: Math.min(screen.width, screen.height),
+    screenMax: Math.max(screen.width, screen.height),
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+    devicePixelRatio: Number(devicePixelRatio) || 1,
+    cpuCores: Number(navigator.hardwareConcurrency) || null,
+    deviceMemory: Number.isFinite(navigator.deviceMemory) ? navigator.deviceMemory : null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
+    platform: navigator.platform ?? null,
+    userAgent: navigator.userAgent ?? null,
+    language: navigator.language ?? null,
+    languages: Array.from(navigator.languages || []),
+    webdriver: navigator.webdriver ?? null,
+    outerWidth: window.outerWidth ?? null,
+    outerHeight: window.outerHeight ?? null,
+    availWidth: screen.availWidth ?? null,
+    availHeight: screen.availHeight ?? null,
+    canvasHashReal: null,
+  };
 
   // Deterministic pixel buffer returned for a 128x24 canvas readback.
   const canvasPixels = (() => {
@@ -77,6 +136,45 @@
     return buf;
   })();
 
+  const signals = {
+    gpuVendor: CFG.gpuVendor,
+    gpuRenderer: CFG.gpuRenderer,
+    webglVersion: CFG.webglVersion,
+    screenMin: Math.min(CFG.screenWidth, CFG.screenHeight),
+    screenMax: Math.max(CFG.screenWidth, CFG.screenHeight),
+    screenWidth: CFG.screenWidth,
+    screenHeight: CFG.screenHeight,
+    devicePixelRatio: CFG.devicePixelRatio,
+    cpuCores: CFG.cpuCores,
+    deviceMemory: CFG.deviceMemory,
+    timezone: CFG.timezone,
+    platform: CFG.platform,
+    canvasHash: null,
+    userAgent: CFG.userAgent,
+  };
+  const controlled = {
+    ...signals,
+    language: CFG.language,
+    languages: Object.freeze(CFG.languages),
+    webdriver: CFG.webdriver,
+    outerWidth: CFG.outerWidth,
+    outerHeight: CFG.outerHeight,
+    availWidth: CFG.availWidth,
+    availHeight: CFG.availHeight,
+    profileId: CFG.profileId,
+    spoofIp: CFG.spoofIp,
+    compositeHash: null,
+  };
+
+  // Expose synchronously at document-start so the comparison page never races.
+  window.__PANGYA_REAL__ = realSnapshot;
+  window.__PANGYA_CONTROLLED__ = controlled;
+  window.__PANGYA_PROFILE__ = Object.freeze({ ...CFG, languages: Object.freeze(CFG.languages) });
+  window.__PANGYA_UNCONTROLLABLE__ = Object.freeze([
+    'source-ip', 'tls-ja3-ja4', 'client-hints', 'http-headers', 'gpu-driver-engine',
+    'account-id', 'site-session-cookie', 'browser-binary',
+  ]);
+
   // ---- 1. WebGL vendor / renderer / version ----
   const UNMASKED_VENDOR_WEBGL = 0x9245;
   const UNMASKED_RENDERER_WEBGL = 0x9246;
@@ -88,10 +186,7 @@
       const origGetExtension = ctx.getExtension.bind(ctx);
       ctx.getExtension = (name) => {
         if (name === 'WEBGL_debug_renderer_info') {
-          return {
-            UNMASKED_VENDOR_WEBGL,
-            UNMASKED_RENDERER_WEBGL,
-          };
+          return { UNMASKED_VENDOR_WEBGL, UNMASKED_RENDERER_WEBGL };
         }
         if (name === 'WEBGL_lose_context') return null;
         return origGetExtension(name);
@@ -107,16 +202,30 @@
     return ctx;
   };
 
-  // ---- 2. Screen min/max + devicePixelRatio ----
+  // ---- 2. Screen / window dimensions ----
   if (!defineProp(Screen.prototype, 'width', CFG.screenWidth)) defineProp(window.screen, 'width', CFG.screenWidth);
   if (!defineProp(Screen.prototype, 'height', CFG.screenHeight)) defineProp(window.screen, 'height', CFG.screenHeight);
+  if (!defineProp(Screen.prototype, 'availWidth', CFG.availWidth)) defineProp(window.screen, 'availWidth', CFG.availWidth);
+  if (!defineProp(Screen.prototype, 'availHeight', CFG.availHeight)) defineProp(window.screen, 'availHeight', CFG.availHeight);
   if (!defineProp(Window.prototype, 'devicePixelRatio', CFG.devicePixelRatio)) defineProp(window, 'devicePixelRatio', CFG.devicePixelRatio);
+  if (!defineProp(Window.prototype, 'outerWidth', CFG.outerWidth)) defineProp(window, 'outerWidth', CFG.outerWidth);
+  if (!defineProp(Window.prototype, 'outerHeight', CFG.outerHeight)) defineProp(window, 'outerHeight', CFG.outerHeight);
 
-  // ---- 3. Navigator CPU / RAM / platform / UA ----
-  if (!defineProp(Navigator.prototype, 'hardwareConcurrency', CFG.cpuCores)) defineProp(navigator, 'hardwareConcurrency', CFG.cpuCores);
-  if (!defineProp(Navigator.prototype, 'deviceMemory', CFG.deviceMemory)) defineProp(navigator, 'deviceMemory', CFG.deviceMemory);
-  if (!defineProp(Navigator.prototype, 'platform', CFG.platform)) defineProp(navigator, 'platform', CFG.platform);
-  if (!defineProp(Navigator.prototype, 'userAgent', CFG.userAgent)) defineProp(navigator, 'userAgent', CFG.userAgent);
+  // ---- 3. Navigator (CPU/RAM/platform/UA/language/webdriver/plugins) ----
+  const emptyList = Object.freeze({ length: 0, item: () => null, namedItem: () => null });
+  for (const [prop, value] of [
+    ['hardwareConcurrency', CFG.cpuCores],
+    ['deviceMemory', CFG.deviceMemory],
+    ['platform', CFG.platform],
+    ['userAgent', CFG.userAgent],
+    ['language', CFG.language],
+    ['languages', Object.freeze(CFG.languages)],
+    ['webdriver', CFG.webdriver],
+    ['plugins', emptyList],
+    ['mimeTypes', emptyList],
+  ]) {
+    if (!defineProp(Navigator.prototype, prop, value)) defineProp(navigator, prop, value);
+  }
 
   // ---- 4. Timezone ----
   const origResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
@@ -138,38 +247,30 @@
     let raw = '';
     for (let i = 0; i < canvasPixels.length; i++) raw += String.fromCharCode(canvasPixels[i]);
     const canvasHash = await sha256Hex(raw);
+    signals.canvasHash = canvasHash;
+    controlled.canvasHash = canvasHash;
 
-    const signals = {
-      gpuVendor: CFG.gpuVendor,
-      gpuRenderer: CFG.gpuRenderer,
-      webglVersion: CFG.webglVersion,
-      screenMin: Math.min(CFG.screenWidth, CFG.screenHeight),
-      screenMax: Math.max(CFG.screenWidth, CFG.screenHeight),
-      screenWidth: CFG.screenWidth,
-      screenHeight: CFG.screenHeight,
-      devicePixelRatio: CFG.devicePixelRatio,
-      cpuCores: CFG.cpuCores,
-      deviceMemory: CFG.deviceMemory,
-      timezone: CFG.timezone,
-      platform: CFG.platform,
-      canvasHash,
-      userAgent: CFG.userAgent,
-    };
+    if (realCanvasPixels) {
+      let rawReal = '';
+      for (let i = 0; i < realCanvasPixels.length; i++) rawReal += String.fromCharCode(realCanvasPixels[i]);
+      realSnapshot.canvasHashReal = await sha256Hex(rawReal);
+    }
+
     const canonical = JSON.stringify(Object.keys(signals).sort().map((k) => [k, signals[k]]));
+    const compositeHash = await sha256Hex(canonical);
+    controlled.compositeHash = compositeHash;
+
     const payload = {
       version: 1,
       collectedAt: new Date().toISOString(),
+      profileId: CFG.profileId,
       signals,
-      compositeHash: await sha256Hex(canonical),
+      compositeHash,
     };
     const serialized = JSON.stringify(payload);
 
-    try {
-      document.cookie = `${STORAGE_KEY}=${encodeURIComponent(serialized)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
-    } catch { /* cookie blocked */ }
-    try {
-      localStorage.setItem(STORAGE_KEY, serialized);
-    } catch { /* localStorage blocked */ }
+    try { document.cookie = `${STORAGE_KEY}=${encodeURIComponent(serialized)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`; } catch { /* cookie blocked */ }
+    try { localStorage.setItem(STORAGE_KEY, serialized); } catch { /* localStorage blocked */ }
     try {
       if (!globalThis.indexedDB) return;
       const req = indexedDB.open(STORAGE_KEY, 1);
@@ -198,9 +299,7 @@
     headers.set('X-Forwarded-For', CFG.spoofIp);
     headers.set('X-Real-IP', CFG.spoofIp);
     headers.set('X-Pangya-Client-IP', CFG.spoofIp);
-    if (input instanceof Request) {
-      return origFetch.call(this, new Request(input, { headers }), init);
-    }
+    if (input instanceof Request) return origFetch.call(this, new Request(input, { headers }), init);
     return origFetch.call(this, input, { ...init, headers });
   };
 

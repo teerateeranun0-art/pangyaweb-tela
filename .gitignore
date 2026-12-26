@@ -19,3 +19,6 @@ verify_account.py
 check_email_gate.py
 bind_email.py
 register_live.py
+*.miora
+email_sent.json
+working_proxies.json

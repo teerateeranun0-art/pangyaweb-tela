@@ -129,12 +129,17 @@ async function serveStatic(req, res, pathname) {
 
 export const handler = async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // Vercel rewrite passes the rewritten destination as req.url, so the original
+  // path is carried through ?__path=/$1 (see vercel.json).
+  const capturedPath = url.searchParams.get('__path');
   const forwardedUri = req.headers['x-forwarded-uri']
     || req.headers['x-vercel-forwarded-url']
     || req.headers['x-original-url'];
-  const pathname = forwardedUri
-    ? new URL(String(forwardedUri), 'http://localhost').pathname
-    : url.pathname;
+  const pathname = capturedPath
+    ? '/' + capturedPath.replace(/^\/+/, '')
+    : forwardedUri
+      ? new URL(String(forwardedUri), 'http://localhost').pathname
+      : url.pathname;
   const ua = (req.headers['user-agent'] || '').trim();
   const clientIp = resolveClientIp(req);
 
@@ -234,16 +239,7 @@ export const handler = async (req, res) => {
     if (req.method === 'GET' || req.method === 'HEAD') {
       return await serveStatic(req, res, pathname);
     }
-    return send(res, 404, {
-      error: 'NOT_FOUND',
-      debug: {
-        path: pathname,
-        raw: req.url,
-        xff: req.headers['x-forwarded-uri'] || null,
-        xvf: req.headers['x-vercel-forwarded-url'] || null,
-        xorig: req.headers['x-original-url'] || null,
-      },
-    });
+    return send(res, 404, { error: 'NOT_FOUND' });
   } catch (err) {
     const status = err.message === 'INVALID_JSON' || err.message === 'BODY_TOO_LARGE' ? 400 : 500;
     send(res, status, { error: err.message });

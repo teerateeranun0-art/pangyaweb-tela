@@ -21,6 +21,7 @@
     .ok { background:#e6f4ea; color:var(--ok); }
     .bad { background:#fce8e6; color:var(--bad); }
     .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    th { font-size:12px; color:var(--mut); text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
     input, button { font:inherit; padding:8px 12px; border:1px solid var(--line); border-radius:8px; }
     button { background:#1b2030; color:#fff; border-color:#1b2030; cursor:pointer; }
     button.ghost { background:#fff; color:var(--ink); }
@@ -32,6 +33,7 @@
       td { display: block; padding: 3px 0; border: none; }
       td:first-child { width: auto; padding-bottom: 0; }
       td:last-child { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+      th { display:none; }
       .row input, .row button { flex: 1 1 100%; width: 100%; }
       pre { font-size: 11px; }
     }
@@ -41,6 +43,21 @@
 <main>
   <h1>Pangya Web · Device Fingerprint</h1>
   <p class="sub">GPU / Screen / CPU / RAM / Timezone / Platform / Canvas hash / UA → cookie · localStorage · IndexedDB (<code>pangyaweb.tela</code>)</p>
+
+  <section class="card">
+    <h2>แยกค่าของจริง vs ค่าที่เราคุม</h2>
+    <p class="sub" style="margin:0 0 10px" id="compare-status">ตรวจสอบสถานะสคริปต์…</p>
+    <div class="row" style="margin-bottom:10px">
+      <a href="/compare.html" style="background:#1b2030;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none">เปิดหน้าเปรียบเทียบเต็ม →</a>
+      <a href="/pangya-tela-spoof.user.js" download style="background:#fff;color:#1b2030;padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none">โหลด Userscript</a>
+    </div>
+    <div class="table-wrap" style="overflow-x:auto">
+      <table>
+        <thead><tr><th>ค่า</th><th>ของเครื่องจริง</th><th>ค่าที่เราคุม</th></tr></thead>
+        <tbody id="compare-mini"></tbody>
+      </table>
+    </div>
+  </section>
 
   <section class="card">
     <h2>Collected signals</h2>
@@ -125,7 +142,22 @@
     $('output').textContent = JSON.stringify(r, null, 2);
   };
 
+  function renderMini() {
+    const real = window.__PANGYA_REAL__;
+    const ctrl = window.__PANGYA_CONTROLLED__;
+    $('compare-status').textContent = real && ctrl
+      ? `สคริปต์ACTIVE · โปรไฟล์ ${window.__PANGYA_PROFILE__?.profileId || 'custom'} · ของจริง vs ที่คุมด้านล่าง`
+      : 'ยังไม่ติดตั้ง pangya-tela-spoof.user.js · กดโหลด Userscript แล้วติดใน Tampermonkey / iOS Userscripts';
+    const keys = ['gpuRenderer', 'screenWidth', 'screenHeight', 'devicePixelRatio', 'cpuCores', 'deviceMemory', 'timezone', 'platform', 'userAgent'];
+    $('compare-mini').innerHTML = keys.map((k) => {
+      const r = esc(real?.[k] ?? '—');
+      const c = esc(ctrl?.[k] ?? current?.payload?.signals?.[k] ?? '—');
+      return `<tr><td>${esc(k)}</td><td>${r}</td><td>${c}</td></tr>`;
+    }).join('');
+  }
+
   render(await getDeviceFingerprint());
+  renderMini();
 </script>
 </body>
 </html>

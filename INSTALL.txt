@@ -4,11 +4,13 @@ pangyaweb.tela · Pangya Web Device Fingerprint Kit
 โครงสร้างไฟล์:
   src/server.mjs                 เซิร์ฟเวอร์ (Node >= 20, zero dependencies) + export handler
   api/index.mjs                  Vercel Serverless Function entry
-  vercel.json                    Vercel rewrite → api/index.mjs
+  vercel.json                    Vercel rewrite → api/index.mjs?__path=/$1 (ส่ง path เดิมเข้า function)
   proxy.mjs                      local proxy หมุน/ผูก IP ตาม profile (รันบนพีซีเท่านั้น)
-  public/index.html              หน้าทดสอบ fingerprint
+  public/index.html              หน้าทดสอบ fingerprint + สรุปของจริง vs ที่คุม
+  public/compare.html            หน้าแยกของจริง / ที่คุม / ที่คุมไม่ได้ / ของเรา
   public/fingerprint.js          ตัวเก็บ signal + เขียน cookie/localStorage/IndexedDB
-  pangya-tela-spoof.user.js      userscript ปลอมทุกค่า (Tampermonkey / Userscripts)
+  pangya-tela-spoof.user.js      userscript v1.1.1 ปลอมค่าที่คุมได้ + เก็บ snapshot ของจริง
+  public/pangya-tela-spoof.user.js  สำเนาเดียวกันสำหรับโหลดจาก Vercel / local server
   package.json
 
 ---------------------------------------------------
@@ -72,9 +74,14 @@ pangyaweb.tela · Pangya Web Device Fingerprint Kit
     - ติดตั้ง Vercel CLI: npm i -g vercel
     - ในโฟลเดอร์นี้: vercel --prod
     - หรือนำโฟลเดอร์ไป Import ใน vercel.com → Deploy (Node 22 runtime, zero deps)
-  สิ่งที่ได้: หน้าเว็บ + /api/register + /api/session + /api/audit + userscript
-             ที่ http://<your-project>.vercel.app/pangya-tela-spoof.user.js
-  iOS โหลด userscript จากลิงก์นี้ได้เลย ไม่ต้องมีพีซี
+  สิ่งที่ได้:
+    /                            หน้าทดสอบ + สรุปของจริง vs ที่คุม
+    /compare.html                หน้าแยกชัด 3 กลุ่ม + รายการ "ของเรา"
+    /pangya-tela-spoof.user.js   userscript v1.1.1 (iOS โหลดจากลิงก์นี้ได้เลย ไม่ต้องมีพีซี)
+    /api/register /api/session /api/fingerprint /api/audit
+
+  ถ้าเชื่อม GitHub กับ Vercel แล้วแต่ deploy ค้าง: กด Redeploy ใน Dashboard
+  (ตรวจว่า commit ล่าสุดถูก deploy; __path ใน vercel.json แก้ /api/* 404)
 
   ข้อจำกัดของ Vercel:
     - proxy.mjs ใช้ net.createServer (TCP/CONNECT) → รันบน Vercel ไม่ได้
