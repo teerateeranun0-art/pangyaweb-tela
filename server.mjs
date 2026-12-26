@@ -129,12 +129,18 @@ async function serveStatic(req, res, pathname) {
 
 export const handler = async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const forwardedUri = req.headers['x-forwarded-uri']
+    || req.headers['x-vercel-forwarded-url']
+    || req.headers['x-original-url'];
+  const pathname = forwardedUri
+    ? new URL(String(forwardedUri), 'http://localhost').pathname
+    : url.pathname;
   const ua = (req.headers['user-agent'] || '').trim();
   const clientIp = resolveClientIp(req);
 
   // PANGYA_WS_UA_VAZIO=1: reject any request without a User-Agent header.
   if (UA_GATE && !ua) {
-    logEvent('ua_rejected', { path: url.pathname, method: req.method, clientIp });
+    logEvent('ua_rejected', { path: pathname, method: req.method, clientIp });
     return send(res, 403, { error: 'UA_REQUIRED', rule: 'PANGYA_WS_UA_VAZIO' });
   }
 
@@ -144,7 +150,7 @@ export const handler = async (req, res) => {
   if (currentSession) currentSession.lastSeen = new Date().toISOString();
 
   try {
-    if (url.pathname === '/api/register' && req.method === 'POST') {
+    if (pathname === '/api/register' && req.method === 'POST') {
       const body = await readBody(req);
       const username = typeof body.username === 'string' ? body.username.trim() : '';
       const password = typeof body.password === 'string' ? body.password : '';
@@ -182,7 +188,7 @@ export const handler = async (req, res) => {
       }, { 'Set-Cookie': makeSessionCookie(token) });
     }
 
-    if (url.pathname === '/api/session' && req.method === 'GET') {
+    if (pathname === '/api/session' && req.method === 'GET') {
       if (!currentSession) return send(res, 401, { error: 'NO_SESSION' });
       const user = users.get(currentSession.username);
       const registeredHash = user?.fingerprints?.[0] ?? null;
@@ -207,7 +213,7 @@ export const handler = async (req, res) => {
       });
     }
 
-    if (url.pathname === '/api/fingerprint' && req.method === 'POST') {
+    if (pathname === '/api/fingerprint' && req.method === 'POST') {
       if (!fingerprint) return send(res, 400, { error: 'FINGERPRINT_REQUIRED' });
       const username = currentSession?.username ?? null;
       if (username) {
@@ -221,14 +227,14 @@ export const handler = async (req, res) => {
       return send(res, 200, { ok: true, stored: true, compositeHash: fingerprint.compositeHash });
     }
 
-    if (url.pathname === '/api/audit' && req.method === 'GET') {
+    if (pathname === '/api/audit' && req.method === 'GET') {
       return send(res, 200, { ok: true, uaGate: UA_GATE, trustProxy: TRUST_PROXY, events: audit.slice(-50) });
     }
 
     if (req.method === 'GET' || req.method === 'HEAD') {
-      return await serveStatic(req, res, url.pathname);
+      return await serveStatic(req, res, pathname);
     }
-    return send(res, 404, { error: 'NOT_FOUND' });
+    return send(res, 404, { error: 'NOT_FOUND', debugPath: pathname });
   } catch (err) {
     const status = err.message === 'INVALID_JSON' || err.message === 'BODY_TOO_LARGE' ? 400 : 500;
     send(res, status, { error: err.message });
