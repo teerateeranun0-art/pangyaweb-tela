@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pangya Web · pangyaweb.tela Fingerprint Spoofer
 // @namespace    https://pangyaweb.tela/
-// @version      1.1.1
+// @version      1.1.2
 // @description  Controls browser/device signals exposed to JS, seeds cookie/localStorage/IndexedDB pangyaweb.tela, and exposes real-vs-controlled snapshots for side-by-side comparison. Works with Tampermonkey & Userscripts on Safari.
 // @author       โก๋ซันเมืองปทุม
 // เป้าหมายหลัก: https://play.pangyaxlab.com/*  (สมัคร/เข้าเกม)
@@ -39,6 +39,8 @@
     availHeight: 1040,
     canvasSeed: 0x50414e47, // deterministic 128x24 canvas pixel buffer
     CANVAS_TEXT: 'Pangya 18 ฅ',
+    showBadge: true,   // แสดงป้าย "ACTIVE" ชั่วคราวเพื่อยืนยันว่าสคริปต์รัน
+    badgeMs: 5000,     // 0 = ค้างตลอด, 5000 = หายเองหลัง 5 วิ
   };
 
   const STORAGE_KEY = 'pangyaweb.tela';
@@ -176,6 +178,36 @@
     'source-ip', 'tls-ja3-ja4', 'client-hints', 'http-headers', 'gpu-driver-engine',
     'account-id', 'site-session-cookie', 'browser-binary',
   ]);
+
+  // ---- 0b. Visible + console proof that the script actually ran ----
+  console.info('[pangyaweb.tela] ACTIVE · v1.1.2', {
+    profileId: CFG.profileId,
+    origin: location.origin,
+    real: realSnapshot,
+    controlled,
+  });
+  if (CFG.showBadge) {
+    let tries = 0;
+    const mountBadge = () => {
+      if (!document.body) {
+        if (tries++ < 200) requestAnimationFrame(mountBadge);
+        return;
+      }
+      if (document.getElementById('pangya-tela-badge')) return;
+      const el = document.createElement('div');
+      el.id = 'pangya-tela-badge';
+      el.textContent = `pangyaweb.tela · ${CFG.profileId} · ACTIVE`;
+      Object.assign(el.style, {
+        position: 'fixed', right: '10px', bottom: '10px', zIndex: '2147483646',
+        padding: '5px 9px', borderRadius: '6px', background: '#111827', color: '#4ade80',
+        font: '11px/1.2 ui-monospace,monospace', border: '1px solid #334155',
+        pointerEvents: 'none', opacity: '0.92', boxShadow: '0 2px 8px rgba(0,0,0,.25)',
+      });
+      document.body.appendChild(el);
+      if (CFG.badgeMs > 0) setTimeout(() => el.remove(), CFG.badgeMs);
+    };
+    mountBadge();
+  }
 
   // ---- 1. WebGL vendor / renderer / version ----
   const UNMASKED_VENDOR_WEBGL = 0x9245;
