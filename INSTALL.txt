@@ -2,7 +2,7 @@ pangyaweb.tela · Pangya Web Device Fingerprint Kit
 ===================================================
 
 โครงสร้างไฟล์:
-  server.mjs                     เซิร์ฟเวอร์ (Node >= 20, zero dependencies) + export handler
+  src/server.mjs                 เซิร์ฟเวอร์ (Node >= 20, zero dependencies) + export handler
   api/index.mjs                  Vercel Serverless Function entry
   vercel.json                    Vercel rewrite → api/index.mjs
   proxy.mjs                      local proxy หมุน/ผูก IP ตาม profile (รันบนพีซีเท่านั้น)
@@ -21,9 +21,9 @@ pangyaweb.tela · Pangya Web Device Fingerprint Kit
 
   ถ้าจะให้มือถือใน Wi-Fi เดียวกันเข้าได้:
     Windows (PowerShell):
-      $env:HOST="0.0.0.0"; $env:PORT="3118"; node server.mjs
+      $env:HOST="0.0.0.0"; $env:PORT="3118"; node src/server.mjs
     macOS / Linux:
-      HOST=0.0.0.0 PORT=3118 node server.mjs
+      HOST=0.0.0.0 PORT=3118 node src/server.mjs
 
   กฎ UA: PANGYA_WS_UA_VAZIO=1 (ค่าเริ่มต้น) ปฏิเสธ request ที่ไม่มี User-Agent
   ปิดกฎชั่วคราว: PANGYA_WS_UA_VAZIO=0
