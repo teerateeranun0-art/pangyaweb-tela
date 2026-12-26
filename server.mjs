@@ -235,6 +235,8 @@ export const handler = async (req, res) => {
   }
 };
 
+export default handler;
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const server = http.createServer(handler);
   server.listen(PORT, HOST, () => {
