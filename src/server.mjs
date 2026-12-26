@@ -234,7 +234,16 @@ export const handler = async (req, res) => {
     if (req.method === 'GET' || req.method === 'HEAD') {
       return await serveStatic(req, res, pathname);
     }
-    return send(res, 404, { error: 'NOT_FOUND' });
+    return send(res, 404, {
+      error: 'NOT_FOUND',
+      debug: {
+        path: pathname,
+        raw: req.url,
+        xff: req.headers['x-forwarded-uri'] || null,
+        xvf: req.headers['x-vercel-forwarded-url'] || null,
+        xorig: req.headers['x-original-url'] || null,
+      },
+    });
   } catch (err) {
     const status = err.message === 'INVALID_JSON' || err.message === 'BODY_TOO_LARGE' ? 400 : 500;
     send(res, status, { error: err.message });
